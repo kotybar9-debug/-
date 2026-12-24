@@ -49,16 +49,16 @@ export function isValidImageUrl(url: string): boolean {
 }
 
 export const ALLOWED_CITIES = [
-  'الرياض',
-  'جدة',
-  'الدمام',
-  'الخبر',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'أبها',
-  'تبوك',
-  'بريدة',
-  'الطائف',
+  'صنعاء',
+  'عدن',
+  'تعز',
+  'الحديدة',
+  'إب',
+  'المكلا',
+  'ذمار',
+  'عمران',
+  'سيئون',
+  'مأرب',
 ];
 
 export const ALLOWED_CATEGORIES = ['plumbing', 'electrical', 'ac'] as const;

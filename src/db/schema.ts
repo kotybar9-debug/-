@@ -32,7 +32,7 @@ export const profiles = pgTable('profiles', {
   role: text('role').notNull().default('customer'), // 'customer' | 'technician' | 'admin'
   accountType: text('account_type').notNull().default('individual'), // 'individual' | 'business'
   companyName: text('company_name'),
-  city: text('city').notNull().default('الرياض'),
+  city: text('city').notNull().default('صنعاء'),
   avatarUrl: text('avatar_url'),
   isActive: boolean('is_active').notNull().default(true),
   isDemo: boolean('is_demo').notNull().default(false),

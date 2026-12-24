@@ -295,16 +295,16 @@ export const PROBLEM_SUGGESTIONS: Record<CategorySlug, string[]> = {
 };
 
 export const CITIES = [
-  'الرياض',
-  'جدة',
-  'الدمام',
-  'الخبر',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'أبها',
-  'تبوك',
-  'بريدة',
-  'الطائف',
+  'صنعاء',
+  'عدن',
+  'تعز',
+  'الحديدة',
+  'إب',
+  'المكلا',
+  'ذمار',
+  'عمران',
+  'سيئون',
+  'مأرب',
 ];
 
 export const ESTIMATED_TIME_OPTIONS = [

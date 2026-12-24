@@ -150,8 +150,8 @@ export function RequestDetailView({
     setError('');
     setFeedback('');
     const numPrice = Number(offerPrice);
-    if (!Number.isFinite(numPrice) || numPrice < 20) {
-      setError('يرجى إدخال سعر عرض صحيح (20 ر.س على الأقل).');
+    if (!Number.isFinite(numPrice) || numPrice < 1000) {
+      setError('يرجى إدخال سعر عرض صحيح (1,000 ر.ي على الأقل).');
       return;
     }
     setOfferSubmitting(true);
@@ -525,7 +525,7 @@ export function RequestDetailView({
               <div className="mr-auto text-sm text-[#697586] tabular-nums">
                 السعر المتفق عليه{' '}
                 <strong className="font-display text-lg font-bold text-[#142B45]">
-                  {request.acceptedPrice} ر.س
+                  {request.acceptedPrice} ر.ي
                 </strong>
               </div>
             )}
@@ -581,10 +581,11 @@ export function RequestDetailView({
           <form onSubmit={handleOfferSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#172B3A]">السعر المقترح (ر.س)</label>
+                <label className="text-xs font-semibold text-[#172B3A]">السعر المقترح (ر.ي)</label>
                 <input
                   type="number"
-                  min={20}
+                  min={1000}
+                  step={500}
                   required
                   value={offerPrice}
                   onChange={(e) => setOfferPrice(e.target.value)}
@@ -715,7 +716,7 @@ export function RequestDetailView({
                         </td>
                         <td className="px-5 py-4 tabular-nums">
                           <span className="font-display font-bold text-base text-[#142B45]">
-                            {offer.price} ر.س
+                            {offer.price} ر.ي
                           </span>
                           {isBestPrice && (
                             <span className="block text-[11px] font-semibold text-[#0F6E6A]">أقل سعر</span>
@@ -823,7 +824,7 @@ export function RequestDetailView({
                         <p className="text-[11px] text-[#697586] sm:hidden">السعر المقترح</p>
                         <div className="font-display text-2xl font-extrabold text-[#142B45] tabular-nums">
                           {offer.price}{' '}
-                          <span className="text-xs font-semibold text-[#697586]">ر.س</span>
+                          <span className="text-xs font-semibold text-[#697586]">ر.ي</span>
                         </div>
                         {isBestPrice && (
                           <p className="text-[11px] font-semibold text-[#0F6E6A]">أقل سعر معروض</p>

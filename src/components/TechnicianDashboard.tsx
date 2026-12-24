@@ -209,7 +209,7 @@ export function TechnicianDashboard({
           <AttachmentCountsSummary counts={req.attachmentCounts} />
           {req.myOffer && (
             <span className="text-xs font-semibold text-[#0F6E6A] tabular-nums">
-              عرضك: {req.myOffer.price} ر.س · {req.myOffer.estimatedTime}
+              عرضك: {req.myOffer.price} ر.ي · {req.myOffer.estimatedTime}
             </span>
           )}
         </div>
@@ -423,7 +423,7 @@ export function TechnicianDashboard({
                         <span>{formatDateAr(off.createdAt)}</span>
                       </div>
                       <p className="font-display font-bold text-sm text-[#142B45] truncate">{off.problemType}</p>
-                      <p className="text-xs text-[#697586] tabular-nums">{off.price} ر.س · {off.estimatedTime}</p>
+                      <p className="text-xs text-[#697586] tabular-nums">{off.price} ر.ي · {off.estimatedTime}</p>
                     </div>
                     <span
                       className={`text-xs font-semibold shrink-0 ${

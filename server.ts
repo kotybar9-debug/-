@@ -434,7 +434,7 @@ const otpVerifySchema = z.object({
   purpose: z.enum(['login', 'register_customer', 'register_technician']),
   // Registration fields (required when purpose !== 'login')
   fullName: z.string().trim().min(2, 'يرجى إدخال الاسم الكامل').max(120).optional(),
-  city: z.string().trim().min(2).max(60).optional().default('الرياض'),
+  city: z.string().trim().min(2).max(60).optional().default('صنعاء'),
   avatarUrl: z.string().optional().nullable(),
   // Technician-specific
   specialty: z.enum(ALLOWED_CATEGORIES).optional(),
@@ -600,7 +600,7 @@ app.post('/api/auth/otp/verify', async (req, res) => {
         role: assignedRole,
         accountType: 'individual',
         companyName: null,
-        city: data.city || 'الرياض',
+        city: data.city || 'صنعاء',
         avatarUrl: data.avatarUrl ?? null,
         isActive: true,
         isDemo: false,
@@ -615,7 +615,7 @@ app.post('/api/auth/otp/verify', async (req, res) => {
         specialty: data.specialty!,
         yearsExperience: data.yearsExperience ?? 1,
         bio: data.bio || '',
-        serviceAreas: data.serviceAreas ?? [data.city || 'الرياض'],
+        serviceAreas: data.serviceAreas ?? [data.city || 'صنعاء'],
         availabilityStatus: 'available',
         verificationStatus: 'pending',
       });
@@ -1780,7 +1780,7 @@ app.get('/api/requests/:id', requireAuth, async (req: AuthRequest, res) => {
 });
 
 const offerSchema = z.object({
-  price: z.coerce.number().int().min(20, 'السعر يجب أن لا يقل عن 20 ر.س').max(100000),
+  price: z.coerce.number().int().min(1000, 'السعر يجب أن لا يقل عن 1,000 ر.ي').max(10000000),
   estimatedTime: z.string().trim().min(2, 'يرجى تحديد المدة المتوقعة').max(80),
   message: z.string().trim().max(800).optional().default(''),
 });
@@ -1851,7 +1851,7 @@ app.post('/api/requests/:id/offers', requireAuth, requireRole('technician'), asy
     await db.insert(notifications).values({
       userId: request.customerId,
       title: 'عرض سعر جديد على طلبك',
-      body: `قدّم الفني ${me.fullName} عرضاً بقيمة ${parsed.data.price} ر.س لطلب ${request.requestNumber}.`,
+      body: `قدّم الفني ${me.fullName} عرضاً بقيمة ${parsed.data.price} ر.ي لطلب ${request.requestNumber}.`,
       type: 'new_offer',
       relatedRequestId: requestId,
     });
@@ -1938,7 +1938,7 @@ app.post(
       await db.insert(notifications).values({
         userId: offer.technicianId,
         title: 'تم قبول عرضك!',
-        body: `وافق العميل ${me.fullName} على عرضك بقيمة ${offer.price} ر.س للطلب ${request.requestNumber}.`,
+        body: `وافق العميل ${me.fullName} على عرضك بقيمة ${offer.price} ر.ي للطلب ${request.requestNumber}.`,
         type: 'offer_accepted',
         relatedRequestId: requestId,
       });

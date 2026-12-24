@@ -1,403 +1,380 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
-import {
-  type CategorySlug,
-  type NotificationItem,
-  type PublicTechnician,
-  type ServiceCategory,
-  type UserProfile,
-} from './lib/types.ts';
-import { apiFetch, setSessionToken } from './lib/api.ts';
-import { Navbar, type AppView } from './components/Navbar.tsx';
-import { DemoBar } from './components/DemoBar.tsx';
-import { HomePage } from './components/HomePage.tsx';
-import { AuthPages } from './components/AuthPages.tsx';
-import { RequestFormPage } from './components/RequestFormPage.tsx';
-import { RequestDetailView } from './components/RequestDetailView.tsx';
-import { CustomerDashboard } from './components/CustomerDashboard.tsx';
-import { TechnicianDashboard } from './components/TechnicianDashboard.tsx';
-import { AdminDashboard } from './components/AdminDashboard.tsx';
-import { TechnicianProfileModal } from './components/TechnicianProfileModal.tsx';
-import { NotificationsPanel } from './components/NotificationsPanel.tsx';
-import {
-  MobileBottomNav,
-  type CustomerSection,
-  type TechnicianSection,
-} from './components/MobileBottomNav.tsx';
-
-interface HomeOverviewData {
-  categories: ServiceCategory[];
-  featuredTechnicians: PublicTechnician[];
-  testimonials: Array<{
-    id: number;
-    rating: number;
-    comment: string;
-    createdAt: string;
-    customerName: string;
-    accountType: string;
-    companyName: string | null;
-    isDemo: boolean;
-  }>;
-  stats: {
-    approvedTechnicians: number;
-    completedRequests: number;
-    registeredCustomers: number;
-  };
-}
+import { CheckCircle2 } from 'lucide-react';
+import { useSiyanatiStore, type CreateOrderInput } from './siyanati/useSiyanatiStore.ts';
+import type {
+  AppNotification,
+  ClientType,
+  MainTab,
+  ServiceId,
+  ServiceOrder,
+  StoreCategoryId,
+  TechnicianProfile,
+} from './siyanati/types.ts';
+import { TopHeader } from './components/siyanati/TopHeader.tsx';
+import { HomeView } from './components/siyanati/HomeView.tsx';
+import { ServiceRequestModal } from './components/siyanati/ServiceRequestModal.tsx';
+import { DispatchOffersView } from './components/siyanati/DispatchOffersView.tsx';
+import { OrdersView } from './components/siyanati/OrdersView.tsx';
+import { B2BDashboardView } from './components/siyanati/B2BDashboardView.tsx';
+import { StoresMarketplaceView } from './components/siyanati/StoresMarketplaceView.tsx';
+import { TechniciansDirectoryView } from './components/siyanati/TechniciansDirectoryView.tsx';
+import { TechnicianModeView } from './components/siyanati/TechnicianModeView.tsx';
+import { AdminDashboardView } from './components/siyanati/AdminDashboardView.tsx';
+import { AuthModal } from './components/siyanati/AuthModal.tsx';
+import { MenuDrawer } from './components/siyanati/MenuDrawer.tsx';
+import { NotificationsDrawer } from './components/siyanati/NotificationsDrawer.tsx';
+import { BottomNav } from './components/siyanati/BottomNav.tsx';
+import { InvoiceModal } from './components/siyanati/InvoiceModal.tsx';
+import { OfflineIndicator } from './components/siyanati/PWAInstallButton.tsx';
 
 export default function App() {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [activeView, setActiveView] = useState<AppView>('home');
-  const [customerSection, setCustomerSection] = useState<CustomerSection>('home');
-  const [technicianSection, setTechnicianSection] = useState<TechnicianSection>('home');
-  const [selectedRequestId, setSelectedRequestId] = useState<number | null>(null);
-  const [requestInitialCategory, setRequestInitialCategory] = useState<CategorySlug>('plumbing');
-  const [viewTechId, setViewTechId] = useState<number | null>(null);
+  const store = useSiyanatiStore();
 
-  const [overview, setOverview] = useState<HomeOverviewData | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [storeCategory, setStoreCategory] = useState<StoreCategoryId | 'all'>('all');
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [reqInitService, setReqInitService] = useState<ServiceId>('plumbing');
+  const [reqInitClientType, setReqInitClientType] = useState<ClientType>('individual');
+  const [reqInitBizLocId, setReqInitBizLocId] = useState<string | undefined>(undefined);
+  const [reqPrefTechName, setReqPrefTechName] = useState<string | undefined>(undefined);
+
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authInitMode, setAuthInitMode] = useState<'login' | 'signup'>('login');
+  const [authInitRole, setAuthInitRole] = useState<'client' | 'technician'>('client');
+  const [invoiceOrder, setInvoiceOrder] = useState<ServiceOrder | null>(null);
+  const [toastMsg, setToastMsg] = useState('');
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
 
-  const [demoLoadingKey, setDemoLoadingKey] = useState<string | null>(null);
-  const [globalError, setGlobalError] = useState('');
-
-  const loadOverview = useCallback(async () => {
-    setOverviewLoading(true);
-    try {
-      const res = await fetch('/api/public/overview');
-      if (res.ok) {
-        const data = await res.json();
-        setOverview(data);
-      }
-    } catch {
-      // handled gracefully by fallback categories
-    } finally {
-      setOverviewLoading(false);
-    }
-  }, []);
-
-  const loadNotifications = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/notifications');
-      if (res.ok) {
-        const data = await res.json();
-        setNotifications(data.notifications || []);
-        setUnreadNotifications(data.unreadCount || 0);
-      }
-    } catch {
-      // ignore if unauthenticated
-    }
-  }, []);
-
-  useEffect(() => {
-    loadOverview();
-    (async () => {
-      try {
-        const res = await apiFetch('/api/auth/me');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            setUser(data.user);
-          }
-        }
-      } catch {
-        // stay unauthenticated
-      } finally {
-        setAuthLoading(false);
-      }
-    })();
-  }, [loadOverview]);
-
-  useEffect(() => {
-    if (user) {
-      loadNotifications();
-    } else {
-      setNotifications([]);
-      setUnreadNotifications(0);
-    }
-  }, [user, loadNotifications]);
-
-  const navigate = useCallback((view: AppView, sectionId?: string) => {
-    setActiveView(view);
-    setGlobalError('');
-    if (view === 'home' && sectionId) {
-      setTimeout(() => {
-        const el = document.getElementById(sectionId);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
-
-  const handleRequestService = (category?: CategorySlug) => {
-    if (category) setRequestInitialCategory(category);
-    navigate('new-request');
-  };
-
-  const handleSelectCustomerSection = (section: CustomerSection) => {
-    setCustomerSection(section);
-    navigate('dashboard');
-  };
-
-  const handleSelectTechnicianSection = (section: TechnicianSection) => {
-    setTechnicianSection(section);
-    navigate('dashboard');
-  };
-
-  const handleAuthSuccess = (authedUser: UserProfile) => {
-    setUser(authedUser);
-    setCustomerSection('home');
-    setTechnicianSection('home');
-    setGlobalError('');
-    navigate('dashboard');
-    loadOverview();
-  };
-
-  const handleSwitchDemo = async (
-    accountKey: 'customer' | 'business' | 'plumber' | 'ac' | 'admin',
+  const openAuthModal = (
+    mode: 'login' | 'signup' = 'login',
+    role: 'client' | 'technician' = 'client',
   ) => {
-    setDemoLoadingKey(accountKey);
-    setGlobalError('');
-    try {
-      const res = await fetch('/api/auth/demo-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'SAYANATI-Client',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ accountKey }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'تعذر تشغيل الحساب التجريبي.');
-      setSessionToken(data.token);
-      setUser(data.user);
-      setCustomerSection('home');
-      setTechnicianSection('home');
-      setSelectedRequestId(null);
-      navigate('dashboard');
-      loadOverview();
-    } catch (err) {
-      setGlobalError(err instanceof Error ? err.message : 'تعذر تبديل الحساب التجريبي.');
-    } finally {
-      setDemoLoadingKey(null);
+    setAuthInitMode(mode);
+    setAuthInitRole(role);
+    setAuthOpen(true);
+  };
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = window.setTimeout(() => setToastMsg(''), 3200);
+    return () => window.clearTimeout(t);
+  }, [toastMsg]);
+
+  const openRequestFlow = (opts?: {
+    serviceId?: ServiceId;
+    clientType?: ClientType;
+    businessLocationId?: string;
+    preferredTechnicianName?: string;
+  }) => {
+    if (!store.pricingSettings.acceptingOrders) {
+      showToast('تم إيقاف استقبال الطلبات الجديدة مؤقتاً من إدارة التطبيق');
+      return;
     }
+    setReqInitService(opts?.serviceId ?? 'plumbing');
+    setReqInitClientType(opts?.clientType ?? 'individual');
+    setReqInitBizLocId(opts?.businessLocationId);
+    setReqPrefTechName(opts?.preferredTechnicianName);
+    setRequestModalOpen(true);
   };
 
-  const handleLogout = async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
-    setSessionToken(null);
-    setUser(null);
-    setCustomerSection('home');
-    setTechnicianSection('home');
-    setSelectedRequestId(null);
-    navigate('home');
+  const handleSubmitOrder = (input: CreateOrderInput) => {
+    const created = store.createServiceOrder(input);
+    setRequestModalOpen(false);
+    setSelectedOrderId(created.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(`تم إرسال طلب الصيانة (${created.orderNumber}) بنجاح`);
   };
 
-  const handleOpenRequest = (requestId: number) => {
-    setSelectedRequestId(requestId);
-    navigate('request-detail');
-  };
-
-  const handleMarkAllRead = async () => {
-    try {
-      await apiFetch('/api/notifications/read-all', { method: 'POST' });
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadNotifications(0);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleSelectNotification = async (notif: NotificationItem) => {
+  const handleSelectNotification = (notif: AppNotification) => {
+    store.markNotificationRead(notif.id);
     setNotifOpen(false);
-    if (!notif.isRead) {
-      try {
-        await apiFetch(`/api/notifications/${notif.id}/read`, { method: 'PATCH' });
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)),
-        );
-        setUnreadNotifications((c) => Math.max(0, c - 1));
-      } catch {
-        // ignore
-      }
-    }
-    if (notif.relatedRequestId) {
-      handleOpenRequest(notif.relatedRequestId);
-    } else {
-      navigate('dashboard');
+    if (notif.relatedOrderId) {
+      store.setRole('client');
+      setSelectedOrderId(notif.relatedOrderId);
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-[#F7F8FA] flex flex-col items-center justify-center gap-3 text-[#142B45]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#1769AA]" />
-        <p className="font-display font-bold text-sm">جاري تجهيز صيانتي...</p>
-      </div>
-    );
-  }
+  const handleHireTechnician = (tech: TechnicianProfile) => {
+    openRequestFlow({
+      serviceId: tech.serviceId,
+      preferredTechnicianName: tech.nameAr,
+    });
+  };
+
+  const goTab = (tab: MainTab) => {
+    setSelectedOrderId(null);
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const selectedOrder = selectedOrderId
+    ? store.orders.find((o) => o.id === selectedOrderId) ?? null
+    : null;
 
   return (
-    <div dir="rtl" className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#172B3A]">
-      <DemoBar
-        currentUser={user}
-        loadingKey={demoLoadingKey}
-        onSwitchDemo={handleSwitchDemo}
-      />
-
-      <Navbar
-        user={user}
-        activeView={activeView}
-        customerSection={customerSection}
-        technicianSection={technicianSection}
-        unreadNotifications={unreadNotifications}
-        onNavigate={navigate}
-        onSelectCustomerSection={handleSelectCustomerSection}
-        onSelectTechnicianSection={handleSelectTechnicianSection}
-        onOpenNotifications={() => {
-          loadNotifications();
-          setNotifOpen(true);
-        }}
-        onLogout={handleLogout}
-      />
-
-      {globalError && (
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="p-3.5 rounded-xl bg-rose-50/80 text-rose-800 text-sm border border-rose-200/80">
-            {globalError}
-          </div>
+    <div dir="rtl" className="min-h-screen bg-[#FBF8F9] text-[#241016] flex flex-col">
+      {gmpQuotaExceeded && (
+        <div
+          dir="ltr"
+          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
+        >
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
         </div>
       )}
+      <TopHeader
+        role={store.role}
+        unreadCount={store.unreadCount}
+        currentUser={store.currentUser}
+        services={store.enabledServices}
+        technicians={store.approvedTechnicians}
+        onOpenMenu={() => setMenuOpen(true)}
+        onOpenAuth={() => openAuthModal('login', store.role === 'technician' ? 'technician' : 'client')}
+        onOpenNotifications={() => setNotifOpen(true)}
+        onSelectService={(serviceId) => openRequestFlow({ serviceId })}
+        onSelectTechnician={handleHireTechnician}
+        onSelectStoreCategory={(catId) => {
+          store.setRole('client');
+          setStoreCategory(catId);
+          goTab('stores');
+        }}
+        onGoHome={() => {
+          store.setRole('client');
+          goTab('home');
+        }}
+      />
 
-      <main className={`flex-1 ${user && user.role !== 'admin' ? 'pb-16 md:pb-0' : ''}`}>
-        {activeView === 'home' && (
-          <HomePage
-            overview={overview}
-            loading={overviewLoading}
-            onRequestService={handleRequestService}
-            onNavigate={navigate}
-            onViewTechnician={(id) => setViewTechId(id)}
-          />
-        )}
-
-        {(activeView === 'login' ||
-          activeView === 'register-customer' ||
-          activeView === 'register-technician') && (
-          <AuthPages
-            mode={activeView}
-            onNavigate={navigate}
-            onAuthSuccess={handleAuthSuccess}
-          />
-        )}
-
-        {activeView === 'new-request' && (
-          <RequestFormPage
-            user={user}
-            initialCategory={requestInitialCategory}
-            onCancel={() => navigate(user ? 'dashboard' : 'home')}
-            onRequireLogin={() => navigate('register-customer')}
-            onCreated={(id) => {
-              loadNotifications();
-              handleOpenRequest(id);
+      <main className="flex-1">
+        {store.role === 'admin' ? (
+          <AdminDashboardView
+            services={store.services}
+            technicians={store.technicians}
+            users={store.users}
+            orders={store.orders}
+            pricingSettings={store.pricingSettings}
+            onUpdateService={store.updateServiceConfig}
+            onUpdatePricing={store.updatePricingSettings}
+            onSetTechApproval={store.setTechnicianApproval}
+            onToggleUserStatus={store.toggleUserStatus}
+            onUpdateOrderStatus={store.updateOrderStatus}
+            onOpenInvoice={(ord) => setInvoiceOrder(ord)}
+            onExitAdmin={() => {
+              store.setRole('client');
+              goTab('home');
             }}
+            onToast={showToast}
           />
-        )}
-
-        {activeView === 'request-detail' && selectedRequestId && user && (
-          <RequestDetailView
-            requestId={selectedRequestId}
-            user={user}
-            onBack={() => navigate('dashboard')}
-            onViewTechnician={(id) => setViewTechId(id)}
-            onRefreshNotifications={loadNotifications}
+        ) : store.role === 'technician' ? (
+          <TechnicianModeView
+            orders={store.orders}
+            available={store.techAvailable}
+            onToggleAvailable={store.toggleTechAvailable}
+            onAcceptRequest={store.technicianAcceptRequest}
+            onUpdateStatus={store.updateOrderStatus}
+            onSwitchBackToClient={() => {
+              store.setRole('client');
+              goTab('home');
+            }}
+            onToast={showToast}
           />
-        )}
-
-        {activeView === 'dashboard' && user && (
-          <>
-            {user.role === 'customer' && (
-              <CustomerDashboard
-                user={user}
-                section={customerSection}
-                unreadNotifications={unreadNotifications}
-                onChangeSection={setCustomerSection}
-                onNewRequest={handleRequestService}
-                onOpenRequest={handleOpenRequest}
-                onOpenNotifications={() => {
-                  loadNotifications();
-                  setNotifOpen(true);
-                }}
-                onProfileUpdated={(u) => setUser(u)}
-                onLogout={handleLogout}
-              />
-            )}
-            {user.role === 'technician' && (
-              <TechnicianDashboard
-                user={user}
-                section={technicianSection}
-                onChangeSection={setTechnicianSection}
-                onOpenRequest={handleOpenRequest}
-                onProfileUpdated={(u) => setUser(u)}
-                onLogout={handleLogout}
-              />
-            )}
-            {user.role === 'admin' && (
-              <AdminDashboard user={user} onOpenRequest={handleOpenRequest} />
-            )}
-          </>
-        )}
-
-        {activeView === 'dashboard' && !user && (
-          <AuthPages
-            mode="login"
-            onNavigate={navigate}
-            onAuthSuccess={handleAuthSuccess}
+        ) : selectedOrder ? (
+          <DispatchOffersView
+            order={selectedOrder}
+            onBack={() => setSelectedOrderId(null)}
+            onAcceptOffer={(orderId, offer) => {
+              store.acceptOffer(orderId, offer);
+              showToast(`تم قبول عرض ${offer.technicianName} — يمكنك الآن تتبع الطلب`);
+            }}
+            onAdvanceStatus={(orderId, nextStatus) => {
+              store.updateOrderStatus(orderId, nextStatus);
+              showToast('تم تحديث حالة الطلب بنجاح');
+            }}
+            onOpenInvoice={(ord) => setInvoiceOrder(ord)}
+            onRateOrder={store.rateOrder}
+            onToast={showToast}
+          />
+        ) : activeTab === 'home' ? (
+          <HomeView
+            activeOrders={store.activeOrders}
+            slaEnabled={store.slaEnabled}
+            services={store.enabledServices}
+            technicians={store.approvedTechnicians}
+            acceptingOrders={store.pricingSettings.acceptingOrders}
+            onOrderNow={(serviceId) => openRequestFlow({ serviceId })}
+            onOpenTechnicians={() => goTab('technicians')}
+            onOpenStores={(catId) => {
+              setStoreCategory(catId ?? 'all');
+              goTab('stores');
+            }}
+            onOpenB2B={() => goTab('b2b')}
+            onOpenOrderTracking={(orderId) => {
+              setSelectedOrderId(orderId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSelectTechnician={handleHireTechnician}
+          />
+        ) : activeTab === 'orders' ? (
+          <OrdersView
+            activeOrders={store.activeOrders}
+            historyOrders={store.historyOrders}
+            storeOrders={store.storeOrders}
+            onOpenTracking={(orderId) => {
+              setSelectedOrderId(orderId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenInvoice={(ord) => setInvoiceOrder(ord)}
+            onNewRequest={() => openRequestFlow()}
+          />
+        ) : activeTab === 'b2b' ? (
+          <B2BDashboardView
+            locations={store.locations}
+            orders={store.orders}
+            slaEnabled={store.slaEnabled}
+            onToggleSla={store.toggleSla}
+            onAddLocation={store.addBusinessLocation}
+            onRemoveLocation={store.removeBusinessLocation}
+            onRequestForLocation={(locationId) =>
+              openRequestFlow({
+                clientType: 'business',
+                businessLocationId: locationId,
+              })
+            }
+            onBack={() => goTab('home')}
+            onToast={showToast}
+          />
+        ) : activeTab === 'stores' ? (
+          <StoresMarketplaceView
+            initialCategory={storeCategory}
+            cart={store.cart}
+            onAddToCart={store.addToCart}
+            onUpdateQty={store.updateCartQty}
+            onCheckout={store.checkoutCart}
+            onBack={() => goTab('home')}
+            onToast={showToast}
+          />
+        ) : (
+          <TechniciansDirectoryView
+            services={store.enabledServices}
+            technicians={store.approvedTechnicians}
+            onBack={() => goTab('home')}
+            onHireTechnician={handleHireTechnician}
           />
         )}
       </main>
 
-      {user && (user.role === 'customer' || user.role === 'technician') && (
-        <MobileBottomNav
-          role={user.role}
-          activeSection={
-            activeView === 'dashboard'
-              ? user.role === 'customer'
-                ? customerSection
-                : technicianSection
-              : ''
-          }
-          unreadNotifications={unreadNotifications}
-          onSelectCustomerSection={handleSelectCustomerSection}
-          onSelectTechnicianSection={handleSelectTechnicianSection}
-          onOpenNotifications={() => {
-            loadNotifications();
-            setNotifOpen(true);
+      {store.role !== 'admin' && (
+        <BottomNav
+          activeTab={activeTab}
+          menuOpen={menuOpen}
+          activeOrdersCount={store.activeOrders.length}
+          onSelectHome={() => {
+            store.setRole('client');
+            goTab('home');
           }}
+          onSelectOrders={() => {
+            store.setRole('client');
+            goTab('orders');
+          }}
+          onOpenMenu={() => setMenuOpen(true)}
         />
       )}
 
-      <TechnicianProfileModal
-        technicianId={viewTechId}
-        onClose={() => setViewTechId(null)}
+      <ServiceRequestModal
+        key={`${reqInitService}-${reqInitClientType}-${reqInitBizLocId ?? 'none'}-${reqPrefTechName ?? 'none'}-${requestModalOpen ? '1' : '0'}`}
+        open={requestModalOpen}
+        initialServiceId={reqInitService}
+        initialClientType={reqInitClientType}
+        initialBusinessLocationId={reqInitBizLocId}
+        preferredTechnicianName={reqPrefTechName}
+        businessLocations={store.locations}
+        services={store.enabledServices}
+        pricingSettings={store.pricingSettings}
+        onClose={() => setRequestModalOpen(false)}
+        onSubmit={handleSubmitOrder}
       />
 
-      <NotificationsPanel
+      <MenuDrawer
+        open={menuOpen}
+        role={store.role}
+        currentUser={store.currentUser}
+        pendingTechsCount={store.pendingTechsCount}
+        onClose={() => setMenuOpen(false)}
+        onToggleRole={(next) => {
+          store.setRole(next);
+          setSelectedOrderId(null);
+        }}
+        onNavigateTab={goTab}
+        onOpenAuth={(mode, authRole) => openAuthModal(mode, authRole)}
+        onLogout={store.logout}
+        onResetDemo={store.resetDemoData}
+        onToast={showToast}
+      />
+
+      <AuthModal
+        key={`${authInitMode}-${authInitRole}-${authOpen ? '1' : '0'}`}
+        open={authOpen}
+        initialMode={authInitMode}
+        initialRole={authInitRole}
+        services={store.enabledServices}
+        onClose={() => setAuthOpen(false)}
+        onLogin={store.loginWithPassword}
+        onRegisterClient={store.registerClient}
+        onRegisterTechnician={store.registerTechnician}
+        onQuickDemoLogin={store.quickDemoLogin}
+        onOpenAdminFromPending={() => {
+          store.setRole('admin');
+          setSelectedOrderId(null);
+          showToast('تم فتح لوحة الإدارة لمراجعة طلب الفني');
+        }}
+        onToast={showToast}
+      />
+
+      <NotificationsDrawer
         open={notifOpen}
-        notifications={notifications}
+        notifications={store.notifications}
         onClose={() => setNotifOpen(false)}
-        onMarkAllRead={handleMarkAllRead}
+        onMarkAllRead={store.markAllNotificationsRead}
         onSelectNotification={handleSelectNotification}
       />
+
+      <InvoiceModal order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
+
+      <OfflineIndicator />
+
+      {/* Subtle Toast Notification */}
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-3 rounded-2xl bg-[#4A0714] text-white text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2 animate-slide-up no-print"
+        >
+          <CheckCircle2 className="h-4 w-4 text-[#F5E6E8] shrink-0" />
+          <span className="truncate">{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }

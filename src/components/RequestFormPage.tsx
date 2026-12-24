@@ -20,6 +20,7 @@ import {
   type UserProfile,
 } from '../lib/types.ts';
 import { apiFetch } from '../lib/api.ts';
+import { getRealCurrentLocation } from '../lib/geolocation.ts';
 import { MultimediaInput } from './MultimediaInput.tsx';
 import { AttachmentViewer } from './AttachmentViewer.tsx';
 import { AlertBanner, Button, InputClassName, Surface } from './ui/DesignSystem.tsx';
@@ -53,7 +54,7 @@ export function RequestFormPage({
   const [problemType, setProblemType] = useState('');
   const [description, setDescription] = useState('');
   const [attachments, setAttachments] = useState<RequestAttachment[]>([]);
-  const [city, setCity] = useState(user?.city || 'الرياض');
+  const [city, setCity] = useState(user?.city || 'صنعاء');
   const [address, setAddress] = useState('');
   const [locationNotes, setLocationNotes] = useState('');
   const [contactPhone, setContactPhone] = useState(user?.phone || '');
@@ -114,30 +115,36 @@ export function RequestFormPage({
     }
   };
 
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      setError('متصفحك لا يدعم تحديد الموقع تلقائياً. يمكنك كتابة العنوان يدوياً.');
-      return;
-    }
+  const handleUseCurrentLocation = async () => {
     setLocating(true);
     setError('');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude.toFixed(5);
-        const lng = pos.coords.longitude.toFixed(5);
-        const coordsNote = `إحداثيات GPS: ${lat}, ${lng}`;
-        setLocationNotes((prev) => (prev.includes('GPS:') ? prev : [prev, coordsNote].filter(Boolean).join(' — ')));
-        if (!address.trim()) {
-          setAddress(`${city} (موقع محدد عبر GPS)`);
-        }
-        setLocating(false);
-      },
-      () => {
-        setError('لم يتم منح صلاحية الموقع. يمكنك كتابة العنوان يدوياً بكل سهولة.');
-        setLocating(false);
-      },
-      { timeout: 10000 },
-    );
+    try {
+      const detected = await getRealCurrentLocation((initial) => {
+        const coordsNote = `إحداثيات GPS: ${initial.coordsLabel}`;
+        setLocationNotes((prev) =>
+          prev.includes('GPS:') ? prev : [prev, coordsNote].filter(Boolean).join(' — '),
+        );
+      });
+      setAddress(detected.addressLabel);
+      const matchedCity = detected.city
+        ? CITIES.find((c) => detected.city?.includes(c) || c.includes(detected.city!))
+        : undefined;
+      if (matchedCity) setCity(matchedCity);
+      const coordsNote = `إحداثيات GPS: ${detected.coordsLabel}`;
+      setLocationNotes((prev) =>
+        prev.includes('GPS:')
+          ? prev.replace(/إحداثيات GPS:\s*[^—]+/, coordsNote)
+          : [prev, coordsNote].filter(Boolean).join(' — '),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'لم يتم منح صلاحية الموقع. يمكنك كتابة العنوان يدوياً بكل سهولة.',
+      );
+    } finally {
+      setLocating(false);
+    }
   };
 
   const validateStep = (s: number): string => {

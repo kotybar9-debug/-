@@ -80,12 +80,12 @@ export function AuthPages({ mode, onNavigate, onAuthSuccess }: AuthPagesProps) {
 
   // Unified customer & shared registration fields
   const [fullName, setFullName] = useState('');
-  const [city, setCity] = useState('الرياض');
+  const [city, setCity] = useState('صنعاء');
 
   // Technician-specific registration fields
   const [specialty, setSpecialty] = useState<CategorySlug>('plumbing');
   const [yearsExperience, setYearsExperience] = useState('3');
-  const [serviceAreas, setServiceAreas] = useState<string[]>(['الرياض']);
+  const [serviceAreas, setServiceAreas] = useState<string[]>(['صنعاء']);
   const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 

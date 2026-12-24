@@ -1,6 +1,6 @@
 {
   "name": "صيانتي | SAYANATI",
   "description": "منصة صيانة موثوقة لربط العملاء والمؤسسات بفنيي السباكة والكهرباء والتكييف المعتمدين بخطوات بسيطة.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

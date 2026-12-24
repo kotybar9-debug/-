@@ -469,15 +469,15 @@ export function HomePage({
               <ul className="space-y-2 text-[#697586]">
                 <li className="flex items-center gap-2">
                   <Mail className="h-4 w-4 text-[#19A7A1]" />
-                  <span>support@sayanati.sa</span>
+                  <span>support@sayanati.ye</span>
                 </li>
                 <li className="flex items-center gap-2 tabular-nums">
                   <Phone className="h-4 w-4 text-[#19A7A1]" />
-                  <span dir="ltr">+966 11 000 4422</span>
+                  <span dir="ltr">+967 770 004 422</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-[#19A7A1]" />
-                  <span>الرياض، المملكة العربية السعودية</span>
+                  <span>صنعاء، الجمهورية اليمنية</span>
                 </li>
               </ul>
             </div>
